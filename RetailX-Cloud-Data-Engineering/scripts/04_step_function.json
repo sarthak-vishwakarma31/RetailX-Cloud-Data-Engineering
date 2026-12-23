@@ -1,0 +1,50 @@
+{
+  "Comment": "RetailX automated data pipeline",
+  "StartAt": "RunGlueETL",
+  "States": {
+    "RunGlueETL": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {
+        "JobName": "retailx_pyspark_etl"
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "NotifySuccess"
+    },
+    "NotifySuccess": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:ap-south-1:088592581559:RetailX_Pipeline_Notifications",
+        "Subject": "RetailX Pipeline SUCCESS",
+        "Message": "RetailX Glue ETL pipeline completed successfully."
+      },
+      "Next": "PipelineSucceeded"
+    },
+    "NotifyFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:ap-south-1:088592581559:RetailX_Pipeline_Notifications",
+        "Subject": "RetailX Pipeline FAILED",
+        "Message": "RetailX Glue ETL pipeline failed. Check Step Functions and CloudWatch logs."
+      },
+      "Next": "PipelineFailed"
+    },
+    "PipelineSucceeded": {
+      "Type": "Succeed"
+    },
+    "PipelineFailed": {
+      "Type": "Fail",
+      "Error": "RetailXPipelineFailed",
+      "Cause": "Glue ETL job failed."
+    }
+  }
+}
